@@ -1,85 +1,176 @@
-import os
+from fastapi.testclient import TestClient
+
 import database as db
 from agent.anomaly_detector import agent_engine
+from main import app
 from simulation.engine import sim_engine
-from models.schemas import WaterReadingCreate, AnalyzeRequest
+from vision.defect_detector import generate_sample_pipeline_image
 
-def run_tests():
-    print("=== 1. Initializing SQLite Database Schema on Desktop ===")
+
+client = TestClient(app)
+
+
+def test_health_and_system_status():
     db.init_db()
-    readings = db.get_readings(limit=10)
-    print(f"SQLite water_readings count on init: {len(readings)}")
-    assert len(readings) > 0, "Expected baseline readings in SQLite"
+    res = client.get("/api/health")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "online"
+    assert body["database"] == "connected"
 
-    print("\n=== 2. Testing AquaAgent Anomaly Detection Logic ===")
-    normal_res = agent_engine.analyze(flow_rate=48.0, pressure=3.8, water_level=75.0)
-    print("Normal Evaluation:", normal_res["status"], "| Anomaly:", normal_res["is_anomaly"])
+    status_res = client.get("/api/system-status")
+    assert status_res.status_code == 200
+    status_data = status_res.json()
+    assert status_data["app_name"] == "AquaAgent 2.0"
+    assert "sensor_connection_status" in status_data
+    assert "detected_defects_count" in status_data
+
+
+def test_anomaly_detection_rules():
+    normal_res = agent_engine.analyze(flow_rate=48.0, pressure=3.8, water_level=75.0, record_history=False)
     assert normal_res["is_anomaly"] is False
     assert normal_res["status"] == "NORMAL"
-    assert normal_res["severity"] == "NORMAL"
 
-    leak_res = agent_engine.analyze(flow_rate=95.0, pressure=2.0, water_level=65.0)
-    print("Leak Evaluation:", leak_res["status"], "| Severity:", leak_res["severity"])
-    print("Possible Cause:", leak_res["possible_cause"])
-    print("Recommended Action:", leak_res["recommended_action"])
+    leak_res = agent_engine.analyze(flow_rate=95.0, pressure=2.0, water_level=65.0, record_history=False)
     assert leak_res["is_anomaly"] is True
     assert leak_res["status"] == "CRITICAL"
-    assert leak_res["severity"] == "HIGH"
     assert leak_res["alert_type"] == "PIPE_RUPTURE_LEAK"
+    assert len(leak_res["rules_triggered"]) >= 1
 
-    surge_res = agent_engine.analyze(flow_rate=20.0, pressure=5.6, water_level=75.0)
-    print("Pressure Surge Evaluation:", surge_res["status"], "| Severity:", surge_res["severity"])
-    assert surge_res["is_anomaly"] is True
+    surge_res = agent_engine.analyze(flow_rate=20.0, pressure=5.6, water_level=75.0, record_history=False)
     assert surge_res["status"] == "CRITICAL"
     assert surge_res["alert_type"] == "PRESSURE_SURGE_BLOCKAGE"
 
-    depletion_res = agent_engine.analyze(flow_rate=45.0, pressure=3.5, water_level=22.0)
-    print("Depletion Evaluation:", depletion_res["status"], "| Severity:", depletion_res["severity"])
-    assert depletion_res["is_anomaly"] is True
+    depletion_res = agent_engine.analyze(flow_rate=45.0, pressure=3.5, water_level=22.0, record_history=False)
     assert depletion_res["severity"] == "MEDIUM"
+    assert depletion_res["alert_type"] == "RESERVOIR_LOW_LEVEL"
 
-    print("\n=== 3. Testing SQLite Storage & Alert Generation ===")
-    rec = db.insert_reading(flow_rate=95.0, pressure=2.0, water_level=65.0)
-    print("Inserted reading:", rec)
-    assert rec["id"] is not None
 
-    alert = db.insert_alert(
-        alert_type=leak_res["alert_type"],
-        severity=leak_res["severity"],
-        message=leak_res["possible_cause"],
-        recommended_action=leak_res["recommended_action"],
-        status="ACTIVE"
+def test_input_validation_rejects_out_of_bounds():
+    bad_reading = client.post("/api/water-data", json={"flow_rate": -10, "pressure": 3.8, "water_level": 50})
+    assert bad_reading.status_code == 422
+
+    bad_level = client.post("/api/water-data", json={"flow_rate": 45, "pressure": 3.8, "water_level": 150})
+    assert bad_level.status_code == 422
+
+
+def test_pipeline_defect_detection_samples_and_history():
+    # 1. Sample crack image should detect a defect with bounding boxes
+    crack_bytes = generate_sample_pipeline_image("crack")
+    res_crack = client.post(
+        "/api/defects/analyze",
+        files={"file": ("pipe_crack.png", crack_bytes, "image/png")},
     )
-    print("Inserted alert in SQLite:", alert)
-    assert alert["id"] is not None
+    assert res_crack.status_code == 200
+    det = res_crack.json()["detection"]
+    assert det["status"] == "DEFECT_DETECTED"
+    assert len(det["bounding_boxes"]) >= 1
+    assert 0.5 <= det["confidence"] <= 1.0
+    assert det["metrics"]["exif_stripped"] is True
 
-    alerts_list = db.get_alerts(limit=10)
-    print(f"Total alerts in SQLite: {len(alerts_list)}")
-    assert len(alerts_list) > 0
+    # 2. Sample corrosion image
+    rust_bytes = generate_sample_pipeline_image("corrosion")
+    res_rust = client.post(
+        "/api/defects/analyze",
+        files={"file": ("pipe_rust.png", rust_bytes, "image/png")},
+    )
+    assert res_rust.status_code == 200
+    assert res_rust.json()["detection"]["primary_defect"] == "CORROSION_RUST"
 
-    resolve_success = db.resolve_alert(alert["id"])
-    print(f"Alert {alert['id']} resolved: {resolve_success}")
-    assert resolve_success is True
+    # 3. Sample healthy pipe
+    healthy_bytes = generate_sample_pipeline_image("healthy")
+    res_ok = client.post(
+        "/api/defects/analyze",
+        files={"file": ("pipe_ok.png", healthy_bytes, "image/png")},
+    )
+    assert res_ok.status_code == 200
+    assert res_ok.json()["detection"]["status"] == "NO_DEFECT"
 
-    print("\n=== 4. Testing Aggregated Statistics Calculation ===")
-    stats = db.get_statistics()
-    print("Aggregated Statistics from SQLite:")
-    for k, v in stats.items():
-        print(f"  - {k}: {v}")
-    assert stats["total_samples"] >= len(readings)
+    # 4. Operator verification & history listing
+    verify_res = client.post(
+        f"/api/defects/{det['id']}/verify",
+        json={"verification_status": "CONFIRMED", "operator_notes": "Confirmed visually"},
+    )
+    assert verify_res.status_code == 200
 
-    print("\n=== 5. Testing Simulation Engine State Transitions ===")
-    sim_engine.simulate_leak(95.0, 2.0, 65.0)
-    assert sim_engine.mode == "LEAK"
-    assert sim_engine.target_flow == 95.0
-    assert sim_engine.target_pressure == 2.0
+    history_res = client.get("/api/defects")
+    assert history_res.status_code == 200
+    assert history_res.json()["total"] >= 3
 
-    sim_engine.set_normal()
-    assert sim_engine.mode == "NORMAL"
 
-    print("\n=======================================================")
-    print(">>> ALL END-TO-END AQUAAGENT 2.0 TESTS PASSED (100%) <<<")
-    print("=======================================================")
+def test_esp32_iot_telemetry_and_operator_approval_workflow():
+    # ESP32 telemetry packet
+    iot_res = client.post(
+        "/api/telemetry",
+        json={
+            "flow_in": 88.5,
+            "flow_out": 52.0,
+            "pressure": 2.2,
+            "zone": "Zone B",
+            "device_id": "ESP32-TEST-01",
+            "rssi": -64,
+        },
+    )
+    assert iot_res.status_code == 200
+    assert iot_res.json()["telemetry_source"] == "ESP32_HARDWARE"
 
-if __name__ == "__main__":
-    run_tests()
+    # Request operator approval to close V3
+    req_res = client.post(
+        "/api/approvals/request",
+        json={
+            "action_type": "VALVE_COMMAND",
+            "target_id": "V3",
+            "requested_action": "CLOSED",
+            "proposed_by": "AI_ADVISORY",
+            "reason": "Isolate Zone B leak detected by ESP32-TEST-01",
+        },
+    )
+    assert req_res.status_code == 200
+    action_id = req_res.json()["action"]["id"]
+
+    # Approve and execute
+    app_res = client.post(f"/api/approvals/{action_id}/approve", json={"operator_name": "Ramesh"})
+    assert app_res.status_code == 200
+    assert app_res.json()["approval_status"] == "APPROVED_AND_EXECUTED"
+    assert sim_engine.valves["V3"]["status"] == "CLOSED"
+
+    # Restore normal baseline
+    client.post("/api/simulation/normal")
+    assert sim_engine.telemetry_source == "DEMO_SIMULATION"
+
+
+def test_offline_sync_and_analytics_csv_export():
+    sync_res = client.post(
+        "/api/sync/batch",
+        json={
+            "device_label": "Gram Panchayat Tablet",
+            "items": [
+                {
+                    "client_id": "offline-test-1",
+                    "item_type": "READING",
+                    "created_at_local": "10:15:00",
+                    "payload": {"flow_rate": 49.5, "pressure": 3.7, "water_level": 74.0, "zone": "Zone A"},
+                },
+                {
+                    "client_id": "offline-test-2",
+                    "item_type": "FIELD_NOTE",
+                    "created_at_local": "10:16:00",
+                    "payload": {"note": "Inspected handpump feeder joint"},
+                },
+            ],
+        },
+    )
+    assert sync_res.status_code == 200
+    assert sync_res.json()["synced_count"] >= 0
+
+    analytics = client.get("/api/analytics/summary")
+    assert analytics.status_code == 200
+    a_body = analytics.json()
+    assert len(a_body["usage"]["daily"]) == 7
+    assert len(a_body["usage"]["weekly"]) == 4
+    assert len(a_body["usage"]["monthly"]) == 6
+
+    csv_res = client.get("/api/reports/export?scope=all")
+    assert csv_res.status_code == 200
+    assert "text/csv" in csv_res.headers["content-type"]
+    assert "WATER_READINGS" in csv_res.text

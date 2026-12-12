@@ -27,6 +27,11 @@ class HydraulicSimulation:
         self.target_flow = 48.0
         self.target_pressure = 3.80
         
+        # Telemetry source tracking (DEMO_SIMULATION vs ESP32_HARDWARE)
+        self.telemetry_source = "DEMO_SIMULATION"
+        self.active_hardware_device = None
+        self.last_iot_packet_time = None
+
         # Leak & Threat containment flags
         self.leak_active = False
         self.leak_zone = "Zone B"
@@ -134,6 +139,7 @@ class HydraulicSimulation:
 
     def set_normal(self):
         self.mode = "NORMAL"
+        self.telemetry_source = "DEMO_SIMULATION"
         self.leak_active = False
         self.leak_isolated = False
         self.threat_contained = False
@@ -249,6 +255,53 @@ class HydraulicSimulation:
         self.pressure = float(pressure)
         self.reservoir_level = float(level)
         self.add_event("MANUAL_TELEMETRY_INJECTED", "INFO", f"Manual reading dispatched: Flow={flow} L/min, Pressure={pressure} bar, Level={level}%.")
+
+    def ingest_iot_telemetry(
+        self,
+        flow_in: float,
+        flow_out: float,
+        pressure: float,
+        water_level: float = 75.0,
+        zone: str = "Zone B",
+        device_id: str = "ESP32-NODE-01",
+    ) -> Dict[str, Any]:
+        """Ingest live hardware telemetry from ESP32 or external gateway."""
+        self.telemetry_source = "ESP32_HARDWARE"
+        self.active_hardware_device = device_id
+        self.last_iot_packet_time = time.time()
+        self.mode = "HARDWARE_LIVE"
+
+        flow_loss = max(0.0, round(flow_in - flow_out, 2))
+        self.flow_rate = round(float(flow_in), 2)
+        self.pressure = round(float(pressure), 2)
+        self.reservoir_level = round(float(water_level), 1)
+        self.target_flow = self.flow_rate
+        self.target_pressure = self.pressure
+        self.target_reservoir_level = self.reservoir_level
+
+        if flow_loss > 8.0 or (self.flow_rate > 60.0 and self.pressure < 2.9):
+            self.leak_active = True
+            self.leak_zone = zone
+            self.leak_isolated = False
+            self.estimated_leak_rate = flow_loss if flow_loss > 0 else round(max(0.0, self.flow_rate - 48.0), 1)
+        else:
+            self.leak_active = False
+            self.estimated_leak_rate = 0.0
+
+        self.add_event(
+            "IOT_TELEMETRY_INGESTED",
+            "INFO",
+            f"Hardware node {device_id} ({zone}): FlowIn={flow_in} L/m, FlowOut={flow_out} L/m, Press={pressure} bar.",
+        )
+        return {
+            "flow_in": flow_in,
+            "flow_out": flow_out,
+            "flow_loss": flow_loss,
+            "pressure": pressure,
+            "water_level": water_level,
+            "zone": zone,
+            "device_id": device_id,
+        }
 
     def command_valve(self, valve_id: str, action: str) -> Dict[str, Any]:
         """

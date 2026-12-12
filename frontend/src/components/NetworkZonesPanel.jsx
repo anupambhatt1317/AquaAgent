@@ -103,7 +103,7 @@ export default function NetworkZonesPanel({ network, onCommandValve }) {
               {isZoneBLeak ? (
                 <button
                   onClick={() => onCommandValve('V3', 'CLOSED')}
-                  className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded font-bold text-[10px] shadow-xs animate-bounce"
+                  className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded font-bold text-[10px] shadow-xs"
                 >
                   Close V3
                 </button>

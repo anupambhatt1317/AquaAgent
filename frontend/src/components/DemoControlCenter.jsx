@@ -34,14 +34,15 @@ export default function DemoControlCenter({
   isExecuting,
   isStreaming,
   onToggleStream,
-  valves
+  valves,
+  onRequestApproval,
 }) {
   const [manualFlow, setManualFlow] = useState(48.0);
   const [manualPressure, setManualPressure] = useState(3.8);
   const [manualLevel, setManualLevel] = useState(75.0);
   const [isCustomOpen, setIsCustomOpen] = useState(false);
 
-  // Operating Mode: 'OPERATOR' vs 'AI_AUTO'
+  // Operating Mode: 'OPERATOR' vs 'AI_ADVISORY'
   const [operatingMode, setOperatingMode] = useState('OPERATOR');
   // Sim Speed: 1x, 2x, 5x
   const [simSpeed, setSimSpeed] = useState(1);
@@ -60,19 +61,27 @@ export default function DemoControlCenter({
     };
   }, []);
 
-  // AI Auto-Response Watcher: When in AI_AUTO mode and leak occurs, auto-close V3 after 4 seconds
+  // AI Advisory Watcher: when leak occurs in AI_ADVISORY mode, stage an operator approval request (never auto-actuate without approval)
   useEffect(() => {
-    if (operatingMode === 'AI_AUTO' && activeScenario === 'LEAK' && valves?.V3?.status === 'OPEN' && !isDemoRunning) {
-      const autoTimer = setTimeout(async () => {
+    if (operatingMode === 'AI_ADVISORY' && activeScenario === 'LEAK' && valves?.V3?.status === 'OPEN' && !isDemoRunning) {
+      const advisoryTimer = setTimeout(async () => {
         try {
-          await onCommandValve('V3', 'CLOSED');
+          if (onRequestApproval) {
+            await onRequestApproval({
+              action_type: 'VALVE_COMMAND',
+              target_id: 'V3',
+              requested_action: 'CLOSED',
+              proposed_by: 'AI_ADVISORY',
+              reason: 'Zone B flow surge + pressure collapse detected. Operator sign-off required to isolate Valve V3.',
+            });
+          }
         } catch (e) {
-          console.error('AI Auto-close error:', e);
+          console.error('AI Advisory staging error:', e);
         }
-      }, 3500);
-      return () => clearTimeout(autoTimer);
+      }, 2000);
+      return () => clearTimeout(advisoryTimer);
     }
-  }, [operatingMode, activeScenario, valves, isDemoRunning, onCommandValve]);
+  }, [operatingMode, activeScenario, valves, isDemoRunning, onRequestApproval]);
 
   // Execute 25-second One-Click Jury Demo
   const handleStartJuryDemo = async () => {
@@ -184,15 +193,15 @@ export default function DemoControlCenter({
               <span>Operator Mode</span>
             </button>
             <button
-              onClick={() => setOperatingMode('AI_AUTO')}
+              onClick={() => setOperatingMode('AI_ADVISORY')}
               className={`px-3 py-1 rounded-lg flex items-center gap-1.5 transition ${
-                operatingMode === 'AI_AUTO'
+                operatingMode === 'AI_ADVISORY'
                   ? 'bg-[#063B5C] text-white shadow-xs'
                   : 'text-slate-500 hover:text-slate-800'
               }`}
             >
               <Bot className="w-3.5 h-3.5 text-cyan-300" />
-              <span>AI Auto-Response</span>
+              <span>AI Advisory (Approval Gate)</span>
             </button>
           </div>
 

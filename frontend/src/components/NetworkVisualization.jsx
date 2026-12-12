@@ -295,14 +295,14 @@ export default function NetworkVisualization({
             <div className="w-4 h-full bg-slate-200 border-x-2 border-[#00A8C6] relative overflow-hidden rounded-xs">
               {!isV1Closed && (
                 <div className="w-full h-full flex flex-col justify-around items-center">
-                  <div className="w-2.5 h-3 rounded-full bg-[#00A8C6] opacity-80 animate-bounce"></div>
-                  <div className="w-2.5 h-3 rounded-full bg-[#00A8C6] opacity-80 animate-bounce delay-150"></div>
+                  <div className="w-2.5 h-3 rounded-full bg-[#00A8C6] opacity-80"></div>
+                  <div className="w-2.5 h-3 rounded-full bg-[#00A8C6] opacity-80"></div>
                 </div>
               )}
             </div>
             {/* Flow Direction Indicator */}
             <div className="absolute -right-28 flex items-center gap-1 text-[10px] font-mono text-[#00A8C6] font-bold bg-white/90 px-2 py-0.5 rounded-full border border-cyan-200 shadow-xs">
-              <ArrowDown className="w-3 h-3 animate-bounce" />
+              <ArrowDown className="w-3 h-3" />
               <span>MAIN FEEDER INFLOW</span>
             </div>
           </div>
@@ -490,21 +490,21 @@ export default function NetworkVisualization({
               }`}>
                 {isLeak && (
                   <div className="w-full h-full flex items-center justify-between px-2 bg-red-500/20">
-                    <span className="text-[10px] font-mono font-bold text-red-700 flex items-center gap-1 animate-bounce">
+                    <span className="text-[10px] font-mono font-bold text-red-700 flex items-center gap-1">
                       <Flame className="w-3.5 h-3.5 text-red-600" />
-                      💧 PIPE RUPTURE ACTIVE • WATER SPRAY ESCAPING
+                      PIPE RUPTURE ACTIVE • WATER LOSS DETECTED
                     </span>
-                    <span className="w-3 h-3 rounded-full bg-red-600 animate-ping"></span>
+                    <span className="w-3 h-3 rounded-full bg-red-600"></span>
                   </div>
                 )}
                 {isV3Closed && (
                   <div className="w-full h-full bg-slate-300 flex items-center justify-center text-[10px] font-mono font-bold text-slate-700 gap-1">
                     <ShieldCheck className="w-3.5 h-3.5 text-slate-700" />
-                    <span>🔒 VALVE V3 CLOSED • ZONE B ISOLATED (FLOW STOPPED)</span>
+                    <span>VALVE V3 CLOSED • ZONE B ISOLATED (FLOW STOPPED)</span>
                   </div>
                 )}
                 {!isLeak && !isV3Closed && (
-                  <div className="w-full h-2 bg-[#00A8C6]/40 flex items-center justify-around animate-pulse">
+                  <div className="w-full h-2 bg-[#00A8C6]/40 flex items-center justify-around">
                     <span className="text-[9px] font-mono text-[#00A8C6] font-bold">→ → → Flow Nominal</span>
                   </div>
                 )}
@@ -520,8 +520,8 @@ export default function NetworkVisualization({
                   </div>
                   <div>
                     <h4 className="text-xs font-bold text-[#063B5C] flex items-center gap-1.5">
-                      <span>ZONE B (TARGET DEMO)</span>
-                      {isLeak && <span className="text-[10px] text-red-600 font-bold animate-ping">● LEAK</span>}
+                      <span>ZONE B (RESIDENTIAL)</span>
+                      {isLeak && <span className="text-[10px] text-red-600 font-bold">● LEAK</span>}
                     </h4>
                     <span className="text-[10px] text-slate-500">Residential Towers (3,850 Units)</span>
                   </div>
@@ -529,7 +529,7 @@ export default function NetworkVisualization({
 
                 <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
                   isLeak
-                    ? 'bg-red-600 text-white border-red-700 animate-bounce'
+                    ? 'bg-red-600 text-white border-red-700'
                     : isV3Closed
                       ? 'bg-slate-200 text-slate-800 border-slate-400'
                       : 'bg-emerald-50 text-emerald-700 border-emerald-200'
