@@ -38,8 +38,34 @@ export default function AnalyticsReportsPanel({
 
   const stats = statistics || analytics?.statistics || {};
 
+  const [exportError, setExportError] = useState('');
+  const [exportingScope, setExportingScope] = useState('');
+
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleDownloadCsv = async (scope) => {
+    setExportError('');
+    setExportingScope(scope);
+    try {
+      const url = api.getExportCsvUrl(scope);
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Export failed (${res.status})`);
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objUrl;
+      link.download = `aquaagent_report_${scope}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objUrl);
+    } catch (err) {
+      setExportError(err.message || 'Failed to download CSV report.');
+    } finally {
+      setExportingScope('');
+    }
   };
 
   return (
@@ -62,23 +88,26 @@ export default function AnalyticsReportsPanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={api.getExportCsvUrl('all')}
-              download
-              className="px-3.5 py-2 rounded-xl bg-[#063B5C] hover:bg-[#00A8C6] text-white text-xs font-bold flex items-center gap-1.5 transition"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export Full CSV</span>
-            </a>
-            <a
-              href={api.getExportCsvUrl('alerts')}
-              download
-              className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Alerts CSV</span>
-            </a>
             <button
+              type="button"
+              onClick={() => handleDownloadCsv('all')}
+              disabled={!!exportingScope}
+              className="px-3.5 py-2 rounded-xl bg-[#063B5C] hover:bg-[#00A8C6] text-white text-xs font-bold flex items-center gap-1.5 transition disabled:opacity-60"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{exportingScope === 'all' ? 'Exporting...' : 'Export Full CSV'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDownloadCsv('alerts')}
+              disabled={!!exportingScope}
+              className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition disabled:opacity-60"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{exportingScope === 'alerts' ? 'Exporting...' : 'Alerts CSV'}</span>
+            </button>
+            <button
+              type="button"
               onClick={handlePrint}
               className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition"
             >
@@ -87,6 +116,12 @@ export default function AnalyticsReportsPanel({
             </button>
           </div>
         </div>
+
+        {exportError && (
+          <div className="mt-3 p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+            {exportError}
+          </div>
+        )}
 
         {/* Estimate Disclosure Notice */}
         <div className="mt-4 p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900 flex items-center gap-2">

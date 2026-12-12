@@ -663,6 +663,7 @@ def clear_data() -> None:
         cursor.execute("DELETE FROM water_readings")
         cursor.execute("DELETE FROM alerts")
         cursor.execute("DELETE FROM operator_actions WHERE approval_status = 'PENDING_APPROVAL'")
+        cursor.execute("DELETE FROM iot_nodes WHERE source_type != 'DEMO_SIMULATION'")
         seed_baseline_data(cursor)
         conn.commit()
     finally:

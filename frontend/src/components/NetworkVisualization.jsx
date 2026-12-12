@@ -301,7 +301,7 @@ export default function NetworkVisualization({
               )}
             </div>
             {/* Flow Direction Indicator */}
-            <div className="absolute -right-28 flex items-center gap-1 text-[10px] font-mono text-[#00A8C6] font-bold bg-white/90 px-2 py-0.5 rounded-full border border-cyan-200 shadow-xs">
+            <div className="hidden sm:flex absolute -right-28 items-center gap-1 text-[10px] font-mono text-[#00A8C6] font-bold bg-white/90 px-2 py-0.5 rounded-full border border-cyan-200 shadow-xs">
               <ArrowDown className="w-3 h-3" />
               <span>MAIN FEEDER INFLOW</span>
             </div>

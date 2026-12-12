@@ -52,12 +52,17 @@ export default function DemoControlCenter({
   const [demoStep, setDemoStep] = useState(0);
   const [demoMessage, setDemoMessage] = useState('');
   const [demoProgress, setDemoProgress] = useState(0);
-  const demoTimerRef = useRef(null);
+  const demoTimeoutsRef = useRef([]);
 
-  // Clean up demo timer on unmount
+  const clearDemoTimeouts = () => {
+    demoTimeoutsRef.current.forEach((id) => clearTimeout(id));
+    demoTimeoutsRef.current = [];
+  };
+
+  // Clean up demo timers on unmount
   useEffect(() => {
     return () => {
-      if (demoTimerRef.current) clearInterval(demoTimerRef.current);
+      clearDemoTimeouts();
     };
   }, []);
 
@@ -86,6 +91,7 @@ export default function DemoControlCenter({
   // Execute 25-second One-Click Jury Demo
   const handleStartJuryDemo = async () => {
     if (isDemoRunning) return;
+    clearDemoTimeouts();
     setIsDemoRunning(true);
     setDemoStep(1);
     setDemoProgress(5);
@@ -95,52 +101,64 @@ export default function DemoControlCenter({
     await onGenerateNormal();
     await onCommandValve('V3', 'OPEN');
 
-    // Step 2: Anomaly Develops (3s)
-    setTimeout(async () => {
-      setDemoStep(2);
-      setDemoProgress(25);
-      setDemoMessage('Step 2/6: Anomaly developing in Zone B: micro-fissure expanding, flow climbing, pressure falling...');
-      if (onSimulateLeakStep) {
-        await onSimulateLeakStep(2);
-      }
-    }, 4000);
+    // Step 2: Anomaly Develops (4s)
+    demoTimeoutsRef.current.push(
+      setTimeout(async () => {
+        setDemoStep(2);
+        setDemoProgress(25);
+        setDemoMessage('Step 2/6: Anomaly developing in Zone B: micro-fissure expanding, flow climbing, pressure falling...');
+        if (onSimulateLeakStep) {
+          await onSimulateLeakStep(2);
+        }
+      }, 4000),
+    );
 
     // Step 3: Full Pipe Rupture & Critical Alert (8s)
-    setTimeout(async () => {
-      setDemoStep(3);
-      setDemoProgress(50);
-      setDemoMessage('Step 3/6: CRITICAL BURST INJECTED! Flow surges to 95 L/min, Pressure collapses to 2.0 bar. AquaAgent generates critical alert.');
-      await onSimulateLeak();
-    }, 8000);
+    demoTimeoutsRef.current.push(
+      setTimeout(async () => {
+        setDemoStep(3);
+        setDemoProgress(50);
+        setDemoMessage('Step 3/6: CRITICAL BURST INJECTED! Flow surges to 95 L/min, Pressure collapses to 2.0 bar. AquaAgent generates critical alert.');
+        await onSimulateLeak();
+      }, 8000),
+    );
 
     // Step 4: AI Reasoning & Actuator Advisory (13s)
-    setTimeout(async () => {
-      setDemoStep(4);
-      setDemoProgress(70);
-      setDemoMessage('Step 4/6: AquaAgent 6-Stage AI Reasoning active. Identifying root cause: Zone B pipeline. Recommending [CLOSE V3]...');
-    }, 13000);
+    demoTimeoutsRef.current.push(
+      setTimeout(() => {
+        setDemoStep(4);
+        setDemoProgress(70);
+        setDemoMessage('Step 4/6: AquaAgent 6-Stage AI Reasoning active. Identifying root cause: Zone B pipeline. Recommending [CLOSE V3]...');
+      }, 13000),
+    );
 
     // Step 5: Actuator Response (V3 Closed & Zone B Isolated) (17s)
-    setTimeout(async () => {
-      setDemoStep(5);
-      setDemoProgress(88);
-      setDemoMessage('Step 5/6: ACTUATOR RESPONSE: Valve V3 CLOSED! Zone B isolated. Water loss halted, pressure restores across Zones A & C.');
-      await onCommandValve('V3', 'CLOSED');
-    }, 17000);
+    demoTimeoutsRef.current.push(
+      setTimeout(async () => {
+        setDemoStep(5);
+        setDemoProgress(88);
+        setDemoMessage('Step 5/6: ACTUATOR RESPONSE: Valve V3 CLOSED! Zone B isolated. Water loss halted, pressure restores across Zones A & C.');
+        await onCommandValve('V3', 'CLOSED');
+      }, 17000),
+    );
 
     // Step 6: Demo Complete & Threat Contained (22s)
-    setTimeout(() => {
-      setDemoStep(6);
-      setDemoProgress(100);
-      setDemoMessage('Step 6/6: DEMO COMPLETE: Threat successfully contained! 350+ Liters saved. Ready for jury review.');
+    demoTimeoutsRef.current.push(
       setTimeout(() => {
-        setIsDemoRunning(false);
-      }, 5000);
-    }, 22000);
+        setDemoStep(6);
+        setDemoProgress(100);
+        setDemoMessage('Step 6/6: DEMO COMPLETE: Threat successfully contained! 350+ Liters saved. Ready for jury review.');
+        demoTimeoutsRef.current.push(
+          setTimeout(() => {
+            setIsDemoRunning(false);
+          }, 5000),
+        );
+      }, 22000),
+    );
   };
 
   const handleCancelJuryDemo = async () => {
-    if (demoTimerRef.current) clearInterval(demoTimerRef.current);
+    clearDemoTimeouts();
     setIsDemoRunning(false);
     setDemoStep(0);
     setDemoProgress(0);

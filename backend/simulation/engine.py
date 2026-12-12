@@ -248,12 +248,20 @@ class HydraulicSimulation:
 
     def set_manual(self, flow: float, pressure: float, level: float):
         self.mode = "MANUAL"
+        self.telemetry_source = "DEMO_SIMULATION"
+        self.leak_active = False
+        self.leak_isolated = False
+        self.threat_contained = False
+        self.leak_start_time = None
+        self.estimated_leak_rate = 0.0
         self.target_flow = float(flow)
         self.target_pressure = float(pressure)
         self.target_reservoir_level = float(level)
         self.flow_rate = float(flow)
         self.pressure = float(pressure)
         self.reservoir_level = float(level)
+        for z in self.zones.values():
+            z["status"] = "NORMAL"
         self.add_event("MANUAL_TELEMETRY_INJECTED", "INFO", f"Manual reading dispatched: Flow={flow} L/min, Pressure={pressure} bar, Level={level}%.")
 
     def ingest_iot_telemetry(

@@ -128,7 +128,33 @@ npm run build
 
 ---
 
-## 8. Deployment Notes
-- **Render Blueprint:** `render.yaml` deploys `backend/` as a Python web service (`uvicorn main:app`) and `frontend/` as a static Vite build.
-- **Docker:** `backend/Dockerfile` containerizes the FastAPI + SQLite backend.
-- **Vercel:** `vercel.json` builds and serves `frontend/dist` (set `VITE_API_URL` in Vercel environment variables to your deployed FastAPI backend URL).
+## 8. Deployment Instructions (Vercel + Render + Docker)
+
+### Option A: Render Blueprint (Full Stack)
+1. Push repository to GitHub.
+2. In Render Dashboard, choose **New -> Blueprint** and select `render.yaml`.
+3. `aquaagent-backend` deploys `backend/` as a Python 3.12 web service (`uvicorn main:app --host 0.0.0.0 --port $PORT`, health check `/api/health`).
+4. *(Optional)* Mount a persistent disk on Render and set `DB_PATH=/var/data/aquaagent.db` so SQLite telemetry survives redeploys.
+5. Set `VITE_API_URL` on `aquaagent-frontend` to the live `aquaagent-backend` URL (e.g., `https://aquaagent-backend.onrender.com`), and restrict `CORS_ORIGINS` on the backend to your frontend origin.
+
+### Option B: Vercel (Frontend) + Render/Docker (Backend)
+1. Deploy `backend/` on Render (Option A) or via `backend/Dockerfile`:
+   ```bash
+   docker build -t aquaagent-backend ./backend
+   docker run -p 8000:8000 -e CORS_ORIGINS="https://your-frontend.vercel.app" aquaagent-backend
+   ```
+2. Import the repository into Vercel (`vercel.json` automatically configures `cd frontend && npm install`, `cd frontend && npm run build`, output `frontend/dist`, and SPA rewrites).
+3. In Vercel Project Settings -> Environment Variables, set:
+   - `VITE_API_URL=https://your-backend-url.onrender.com`
+4. Redeploy the Vercel frontend so Vite embeds `VITE_API_URL`.
+
+---
+
+## 9. Live Demo Verification Steps (Hackathon Checklist)
+1. **Verify Health & Baseline**: Open dashboard -> confirm `API ONLINE` and `DEMO MODE • SYNTHETIC TELEMETRY` in header, Flow ~48 L/min, Pressure ~3.8 bar, Health `NORMAL`.
+2. **Test Pipeline Defect Detection**: Open **Defect AI** tab -> click **Sample: Pipe Crack** (or upload a pipeline photo) -> verify bounding box highlight, confidence %, pixel evidence, and click **Confirm Defect**.
+3. **Test Pressure/Flow & Anomaly Rules**: Open **Pressure & Flow** tab -> click **Simulate Zone B Leak** -> verify Flow surges to 95 L/min, Pressure drops to 2.0 bar, $\Delta P$/$\Delta F$ diagnostics update, and `rules_triggered` displays `FLOW_GT_75_LPM` + `CROSS_CORRELATION_SURGE_DROP`.
+4. **Test Operator Authorization Gate**: Open **Flow & Approvals** tab -> switch role to `Read-Only Viewer` (controls lock) -> switch back to `Authorized Operator`, click **Approve & Execute** on staged `V3 -> CLOSED` -> verify Zone B isolates and Pressure recovers.
+5. **Test Alert Centre & Analytics Export**: Open **Alert Centre** (filter & resolve active alert) -> open **Analytics & Reports** -> switch Daily/Weekly/Monthly charts and click **Export Full CSV**.
+6. **Test AI for Bharat (Hindi + Low-Bandwidth + Offline Sync)**: Switch `EN | हिं` in header -> open **AI for Bharat** tab -> enable **Simulate Offline**, log a field reading, disable **Simulate Offline**, and observe automatic sync to SQLite.
+

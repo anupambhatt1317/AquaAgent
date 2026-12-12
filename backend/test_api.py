@@ -197,3 +197,21 @@ def test_offline_sync_and_analytics_csv_export():
     assert csv_res.status_code == 200
     assert "text/csv" in csv_res.headers["content-type"]
     assert "WATER_READINGS" in csv_res.text
+
+
+def test_manual_override_clears_leak_and_reset_restores_demo():
+    # Trigger leak, then override manually with normal readings
+    client.post("/api/simulation/leak")
+    st_leak = client.get("/api/system-status").json()
+    assert st_leak["status"] == "CRITICAL"
+
+    client.post("/api/simulation/manual", json={"flow_rate": 48.0, "pressure": 3.8, "water_level": 75.0})
+    st_manual = client.get("/api/system-status").json()
+    assert st_manual["status"] == "NORMAL"
+    assert st_manual["leak_active"] is False
+
+    # Reset clears stale hardware node records and returns DEMO_SIMULATED
+    client.post("/api/simulation/reset")
+    st_reset = client.get("/api/system-status").json()
+    assert st_reset["sensor_connection_status"] == "DEMO_SIMULATED"
+

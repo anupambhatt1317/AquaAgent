@@ -206,7 +206,7 @@ class PipelineDefectDetector:
                 analysis_mode = "LOCAL_CV_PLUS_GEMINI_VISION"
                 vision_note = gemini_note
 
-        ts = datetime.now().strftime("%H:%M:%S")
+        ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         safe_name = os_safe_filename(filename)
 
         return {
