@@ -86,6 +86,7 @@ class SystemStatusResponse(BaseModel):
     recommended_action: str
     suggested_valve_action: Optional[str] = None
     rules_triggered: List[str] = []
+    rate_of_change: Dict[str, Any] = {}
     is_streaming: bool
     leak_active: bool
     leak_zone: Optional[str]
@@ -114,6 +115,7 @@ class ValveActionRequest(BaseModel):
     action: str = Field(..., description="OPEN, CLOSED, or AUTO")
     operator_approved: bool = Field(False, description="Explicit operator confirmation")
     operator_name: Optional[str] = Field("Field Operator", max_length=64)
+    operator_role: Optional[str] = Field("AUTHORIZED_OPERATOR", max_length=32)
     reason: Optional[str] = Field("", max_length=256)
 
     @field_validator("action")
@@ -136,6 +138,7 @@ class ApprovalCreateRequest(BaseModel):
 
 class ApprovalDecisionRequest(BaseModel):
     operator_name: Optional[str] = Field("Field Operator", max_length=64)
+    operator_role: Optional[str] = Field("AUTHORIZED_OPERATOR", max_length=32)
     notes: Optional[str] = Field("", max_length=256)
 
 

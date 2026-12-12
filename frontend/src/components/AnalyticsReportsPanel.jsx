@@ -27,6 +27,7 @@ export default function AnalyticsReportsPanel({
   statistics,
   api,
   lowBandwidth = false,
+  t,
 }) {
   const [periodView, setPeriodView] = useState('daily');
 
@@ -51,9 +52,11 @@ export default function AnalyticsReportsPanel({
               <BarChart3 className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-[#063B5C]">Water Analytics & Operational Reports</h2>
+              <h2 className="text-lg font-bold text-[#063B5C]">
+                {t?.analytics?.title || 'Water Analytics & Operational Reports'}
+              </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Daily, weekly, and monthly consumption trends, pressure/flow history, defects, and wastage estimates
+                {t?.analytics?.subtitle || 'Daily, weekly, and monthly consumption trends, pressure/flow history, defects, and wastage estimates'}
               </p>
             </div>
           </div>

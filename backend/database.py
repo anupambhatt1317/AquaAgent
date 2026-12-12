@@ -263,7 +263,9 @@ def insert_alert(
     timestamp: Optional[str] = None,
 ) -> Dict[str, Any]:
     if not timestamp:
-        timestamp = datetime.now().strftime("%H:%M:%S")
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    elif len(timestamp) <= 8:
+        timestamp = f"{datetime.now().strftime('%Y-%m-%d')} {timestamp}"
     conn = get_connection()
     try:
         cursor = conn.cursor()

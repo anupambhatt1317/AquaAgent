@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Header from './components/Header';
 import KpiCards from './components/KpiCards';
 import NetworkVisualization from './components/NetworkVisualization';
@@ -15,6 +15,7 @@ import FlowManagementPanel from './components/FlowManagementPanel';
 import AlertsCenter from './components/AlertsCenter';
 import AnalyticsReportsPanel from './components/AnalyticsReportsPanel';
 import BharatFieldPanel from './components/BharatFieldPanel';
+import PressureFlowDiagnostics from './components/PressureFlowDiagnostics';
 import { api } from './services/api';
 import { translations } from './i18n/translations';
 import {
@@ -137,9 +138,11 @@ export default function App() {
   }, [activeTab, analytics, refreshAnalytics]);
 
   // Offline Queue Sync Handler
-  const handleSyncQueue = useCallback(async () => {
+  const isSyncingRef = useRef(false);
+  const handleSyncQueue = useCallback(async (isAuto = false) => {
     const queue = getOfflineQueue();
-    if (queue.length === 0 || isOfflineMode) return;
+    if (queue.length === 0 || isOfflineMode || isSyncingRef.current) return;
+    isSyncingRef.current = true;
     setIsSyncing(true);
     try {
       const res = await api.syncOfflineBatch(queue, 'AquaAgent Rural Console');
@@ -147,14 +150,36 @@ export default function App() {
       const syncedIds = queue.filter((q) => !erroredIds.has(q.client_id)).map((q) => q.client_id);
       clearSyncedOfflineItems(syncedIds);
       setOfflineQueue(getOfflineQueue());
-      showToast(`Synchronized ${res.synced_count} offline item(s) to SQLite.`);
+      showToast(
+        isAuto
+          ? `Connectivity restored: Auto-synced ${res.synced_count} buffered item(s).`
+          : `Synchronized ${res.synced_count} offline item(s) to SQLite.`,
+      );
       await refreshData();
     } catch (err) {
-      setApiError(`Offline sync failed: ${err.message}`);
+      if (!isAuto) setApiError(`Offline sync failed: ${err.message}`);
     } finally {
+      isSyncingRef.current = false;
       setIsSyncing(false);
     }
   }, [isOfflineMode, refreshData]);
+
+  // Automatic synchronization when browser internet connectivity returns or offline mode turns off
+  useEffect(() => {
+    const onOnline = () => {
+      if (!isOfflineMode && getOfflineQueue().length > 0) {
+        handleSyncQueue(true);
+      }
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [isOfflineMode, handleSyncQueue]);
+
+  useEffect(() => {
+    if (!isOfflineMode && !apiError && offlineQueue.length > 0) {
+      handleSyncQueue(true);
+    }
+  }, [isOfflineMode, apiError, offlineQueue.length, handleSyncQueue]);
 
   const handleBufferOfflineItem = (itemType, payload) => {
     enqueueOfflineItem(itemType, payload);
@@ -187,9 +212,9 @@ export default function App() {
     }
   };
 
-  const handleApproveAction = async (actionId, operatorName) => {
+  const handleApproveAction = async (actionId, operatorName, operatorRole = 'AUTHORIZED_OPERATOR') => {
     try {
-      await api.approveAction(actionId, operatorName);
+      await api.approveAction(actionId, operatorName, '', operatorRole);
       showToast('Action approved & executed safely.');
       await refreshData();
     } catch (err) {
@@ -431,6 +456,7 @@ export default function App() {
         {/* Tab 3: Smart Pressure, Flow & Anomaly Monitoring */}
         {activeTab === 'monitoring' && (
           <div className="space-y-6">
+            <PressureFlowDiagnostics status={status} sensorsStatus={sensorsStatus} t={t} />
             <DemoControlCenter
               activeScenario={activeScenario}
               onGenerateNormal={handleGenerateNormal}
@@ -478,6 +504,7 @@ export default function App() {
             alerts={alerts}
             onResolveAlert={handleResolveAlert}
             isOfflineMode={isOfflineMode || !!apiError}
+            t={t}
           />
         )}
 
@@ -488,6 +515,7 @@ export default function App() {
             statistics={statistics}
             api={api}
             lowBandwidth={lowBandwidth}
+            t={t}
           />
         )}
 

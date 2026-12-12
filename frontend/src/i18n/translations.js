@@ -72,6 +72,20 @@ export const translations = {
       implementedTitle: 'Implemented in Software Today',
       futureTitle: 'Requires Phase 2 Hardware / Cloud Services',
     },
+    monitoring: {
+      title: 'Smart Pressure & Flow Monitoring',
+      subtitle: 'Real-time hydraulic pressure, flow rate, delta gradients, and ESP32 sensor readiness',
+    },
+    alerts: {
+      title: 'Alert & Notification Centre',
+      subtitle: 'Leakage, abnormal pressure, unusual flow, sensor disconnection, and visual defect alerts',
+      resolveBtn: 'Resolve',
+      queueBtn: 'Queue Resolve',
+    },
+    analytics: {
+      title: 'Water Analytics & Operational Reports',
+      subtitle: 'Daily, weekly, and monthly consumption trends, pressure/flow history, defects, and wastage estimates',
+    },
   },
   hi: {
     brandSubtitle: 'एआई स्मार्ट जल प्रबंधन प्रणाली • कोड रिले 5.0 (AI for Bharat)',
@@ -133,7 +147,7 @@ export const translations = {
     control: {
       title: 'स्मार्ट जल प्रवाह व ऑपरेटर अनुमोदन नियंत्रण',
       subtitle: 'वितरण क्षेत्रों की निगरानी करें और मानवीय स्वीकृति के बाद ही वाल्व नियंत्रित करें',
-      safetyBanner: 'सुरक्षा नीति: मुख्य वाल्व बंद करने से पहले ऑपरेटर की स्पष्ट स्वीकृति आवश्यक है।',
+      safetyBanner: 'सुरक्षा नीति: मुख्य वाल्व बंद करने से पहले अधिकृत ऑपरेटर की स्पष्ट स्वीकृति आवश्यक है।',
       pendingTitle: 'स्वीकृति के लिए लंबित कार्य',
       approveExec: 'स्वीकृत कर लागू करें',
       rejectBtn: 'अस्वीकार करें',
@@ -145,6 +159,20 @@ export const translations = {
       offlineTitle: 'स्थानीय डेटा बफ़रिंग और सिंक्रनाइज़ेशन',
       implementedTitle: 'वर्तमान सॉफ्टवेयर में लागू सुविधाएँ',
       futureTitle: 'फेज-2 हार्डवेयर / बाहरी सेवाओं की आवश्यकता',
+    },
+    monitoring: {
+      title: 'स्मार्ट प्रेशर और फ्लो निगरानी',
+      subtitle: 'रीयल-टाइम पानी का दबाव, प्रवाह दर, अचानक बदलाव और ESP32 सेंसर स्थिति',
+    },
+    alerts: {
+      title: 'अलर्ट एवं सूचना केंद्र',
+      subtitle: 'पाइप रिसाव, असामान्य प्रेशर, अनियमित प्रवाह, सेंसर डिस्कनेक्शन और दृश्य दोष अलर्ट',
+      resolveBtn: 'समाधान चिह्नित करें',
+      queueBtn: 'कतार में जोड़ें',
+    },
+    analytics: {
+      title: 'जल विश्लेषण और रिपोर्ट',
+      subtitle: 'दैनिक, साप्ताहिक और मासिक उपयोग, प्रेशर/फ्लो रुझान, दोष इतिहास और पानी की बर्बादी का अनुमान',
     },
   },
 };

@@ -128,11 +128,34 @@ def test_esp32_iot_telemetry_and_operator_approval_workflow():
     assert req_res.status_code == 200
     action_id = req_res.json()["action"]["id"]
 
-    # Approve and execute
-    app_res = client.post(f"/api/approvals/{action_id}/approve", json={"operator_name": "Ramesh"})
+    # Unauthorized VIEWER role cannot approve or actuate valves
+    viewer_app = client.post(
+        f"/api/approvals/{action_id}/approve",
+        json={"operator_name": "Guest", "operator_role": "VIEWER"},
+    )
+    assert viewer_app.status_code == 403
+
+    viewer_valve = client.post(
+        "/api/valves/V3/CLOSED",
+        json={"action": "CLOSED", "operator_approved": True, "operator_role": "VIEWER"},
+    )
+    assert viewer_valve.status_code == 403
+
+    # Approve and execute with authorized operator
+    app_res = client.post(
+        f"/api/approvals/{action_id}/approve",
+        json={"operator_name": "Ramesh", "operator_role": "AUTHORIZED_OPERATOR"},
+    )
     assert app_res.status_code == 200
     assert app_res.json()["approval_status"] == "APPROVED_AND_EXECUTED"
     assert sim_engine.valves["V3"]["status"] == "CLOSED"
+
+    # Verify alerts contain both date and time
+    alerts_res = client.get("/api/alerts?limit=5")
+    assert alerts_res.status_code == 200
+    if alerts_res.json()["alerts"]:
+        latest_ts = alerts_res.json()["alerts"][0]["timestamp"]
+        assert len(latest_ts) >= 16  # YYYY-MM-DD HH:MM:SS
 
     # Restore normal baseline
     client.post("/api/simulation/normal")

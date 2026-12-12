@@ -378,18 +378,25 @@ def command_valve_action(
     if action_upper not in ["OPEN", "CLOSED", "AUTO"]:
         raise HTTPException(status_code=400, detail="Action must be OPEN, CLOSED, or AUTO")
 
+    if body and (body.operator_role or "").upper() == "VIEWER":
+        raise HTTPException(
+            status_code=403,
+            detail="Authorization denied: Read-only VIEWER role cannot actuate pipeline valves.",
+        )
+
     valve_upper = valve_id.strip().upper()
     res = sim_engine.command_valve(valve_upper, action_upper)
     if not res["success"]:
         raise HTTPException(status_code=404, detail=res["message"])
 
     operator_name = body.operator_name if body and body.operator_name else "Field Operator"
+    role = (body.operator_role if body and body.operator_role else "AUTHORIZED_OPERATOR").upper()
     reason = body.reason if body and body.reason else f"Operator confirmed {valve_upper} -> {action_upper}"
     audit = db.create_operator_action(
         action_type="VALVE_COMMAND",
         target_id=valve_upper,
         requested_action=action_upper,
-        proposed_by="OPERATOR",
+        proposed_by=role,
         approval_status="EXECUTED",
         operator_name=operator_name,
         reason=reason,
@@ -466,6 +473,11 @@ def approve_operator_action(action_id: int, req: Optional[ApprovalDecisionReques
     if record["approval_status"] != "PENDING_APPROVAL":
         raise HTTPException(status_code=400, detail=f"Request already {record['approval_status']}")
 
+    if req and (req.operator_role or "").upper() == "VIEWER":
+        raise HTTPException(
+            status_code=403,
+            detail="Authorization denied: Read-only VIEWER role cannot approve valve actions.",
+        )
     operator_name = req.operator_name if req and req.operator_name else "Field Operator"
     notes = req.notes if req and req.notes else "Approved via control console"
 
@@ -663,6 +675,7 @@ def get_system_status():
         "recommended_action": analysis["recommended_action"],
         "suggested_valve_action": analysis.get("suggested_valve_action", "NONE"),
         "rules_triggered": analysis.get("rules_triggered", []),
+        "rate_of_change": agent_engine.get_last_rate_of_change(),
         "is_streaming": sim_engine.is_streaming,
         "leak_active": sim_engine.leak_active,
         "leak_zone": sim_engine.leak_zone if sim_engine.leak_active else None,

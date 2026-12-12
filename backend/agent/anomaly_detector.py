@@ -23,6 +23,15 @@ class AquaAgentDecisionEngine:
         self._pressure_window: Deque[float] = deque(maxlen=window_size)
         self._last_flow: Optional[float] = None
         self._last_pressure: Optional[float] = None
+        self._last_roc: Dict[str, Any] = {
+            "flow_delta_lpm": 0.0,
+            "pressure_delta_bar": 0.0,
+            "z_score_flow": 0.0,
+            "z_score_pressure": 0.0,
+        }
+
+    def get_last_rate_of_change(self) -> Dict[str, Any]:
+        return dict(self._last_roc)
 
     def _compute_stats(self, flow_rate: float, pressure: float) -> Dict[str, Any]:
         flow_delta = round(flow_rate - self._last_flow, 2) if self._last_flow is not None else 0.0
@@ -44,12 +53,14 @@ class AquaAgentDecisionEngine:
         self._last_flow = flow_rate
         self._last_pressure = pressure
 
-        return {
+        roc = {
             "flow_delta_lpm": flow_delta,
             "pressure_delta_bar": pressure_delta,
             "z_score_flow": z_flow,
             "z_score_pressure": z_pressure,
         }
+        self._last_roc = roc
+        return roc
 
     def analyze(
         self,

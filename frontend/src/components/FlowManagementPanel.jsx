@@ -23,15 +23,18 @@ export default function FlowManagementPanel({
   t,
 }) {
   const [operatorName, setOperatorName] = useState('Ramesh Kumar (Operator)');
+  const [operatorRole, setOperatorRole] = useState('AUTHORIZED_OPERATOR');
   const [confirmModal, setConfirmModal] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
+  const isViewer = operatorRole === 'VIEWER';
   const valves = Object.values(network?.valves || {});
   const zones = Object.values(network?.zones || {});
   const pendingList = approvals.filter((a) => a.approval_status === 'PENDING_APPROVAL');
   const historyList = approvals.filter((a) => a.approval_status !== 'PENDING_APPROVAL').slice(0, 12);
 
   const handleValveClick = (valve, targetAction) => {
+    if (isViewer) return;
     // Closing Main Inlet (V1) or any valve while active requires explicit confirmation dialog
     if (targetAction === 'CLOSED') {
       setConfirmModal({
@@ -47,18 +50,20 @@ export default function FlowManagementPanel({
     } else {
       onDirectValveCommand(valve.id, targetAction, {
         operator_name: operatorName,
+        operator_role: operatorRole,
         reason: `Manual restore: ${valve.id} -> ${targetAction}`,
       });
     }
   };
 
   const confirmAndExecuteValve = async () => {
-    if (!confirmModal) return;
+    if (!confirmModal || isViewer) return;
     setBusyId(confirmModal.valveId);
     try {
       await onDirectValveCommand(confirmModal.valveId, confirmModal.action, {
         operator_name: operatorName,
-        reason: `Confirmed by ${operatorName} via Safety Gate`,
+        operator_role: operatorRole,
+        reason: `Confirmed by ${operatorName} (${operatorRole}) via Safety Gate`,
       });
       setConfirmModal(null);
     } finally {
@@ -99,7 +104,7 @@ export default function FlowManagementPanel({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <UserCheck className="w-4 h-4 text-[#00A8C6]" />
             <input
               type="text"
@@ -109,6 +114,20 @@ export default function FlowManagementPanel({
               className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 bg-slate-50 focus:outline-none focus:border-[#00A8C6]"
               placeholder="Operator Name"
             />
+            <select
+              value={operatorRole}
+              onChange={(e) => setOperatorRole(e.target.value)}
+              aria-label="Operator Role"
+              className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold focus:outline-none ${
+                isViewer
+                  ? 'bg-red-50 border-red-300 text-red-700'
+                  : 'bg-emerald-50 border-emerald-300 text-emerald-800'
+              }`}
+            >
+              <option value="AUTHORIZED_OPERATOR">Authorized Operator</option>
+              <option value="PANCHAYAT_ENGINEER">Panchayat Engineer</option>
+              <option value="VIEWER">Read-Only Viewer</option>
+            </select>
           </div>
         </div>
 
@@ -175,15 +194,21 @@ export default function FlowManagementPanel({
 
                   <div className="flex items-center gap-2 shrink-0">
                     <button
-                      onClick={() => onApproveAction(item.id, operatorName)}
-                      className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition"
+                      onClick={() => onApproveAction(item.id, operatorName, operatorRole)}
+                      disabled={isViewer}
+                      className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
+                        isViewer
+                          ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                          : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                      }`}
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>{t.control.approveExec}</span>
                     </button>
                     <button
                       onClick={() => onRejectAction(item.id, operatorName)}
-                      className="px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition"
+                      disabled={isViewer}
+                      className="px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition disabled:opacity-50"
                     >
                       <XCircle className="w-3.5 h-3.5" />
                       <span>{t.control.rejectBtn}</span>
@@ -241,11 +266,14 @@ export default function FlowManagementPanel({
               </div>
 
               <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                <span className="text-[11px] text-slate-500">Actuation (Simulated Relay)</span>
+                <span className="text-[11px] text-slate-500">
+                  {isViewer ? 'Read-Only Viewer (Locked)' : 'Actuation (Simulated Relay)'}
+                </span>
                 <div className="flex items-center gap-1.5">
                   <button
                     onClick={() => handleValveClick(v, 'OPEN')}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                    disabled={isViewer}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition disabled:opacity-40 ${
                       v.status === 'OPEN'
                         ? 'bg-emerald-600 text-white'
                         : 'bg-slate-100 hover:bg-emerald-50 text-slate-700'
@@ -255,7 +283,8 @@ export default function FlowManagementPanel({
                   </button>
                   <button
                     onClick={() => handleValveClick(v, 'CLOSED')}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                    disabled={isViewer}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition disabled:opacity-40 ${
                       v.status === 'CLOSED'
                         ? 'bg-red-600 text-white'
                         : 'bg-slate-100 hover:bg-red-50 text-slate-700'

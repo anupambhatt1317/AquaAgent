@@ -83,6 +83,7 @@ export const api = {
         action,
         operator_approved: true,
         operator_name: metadata?.operator_name || 'Field Operator',
+        operator_role: metadata?.operator_role || 'AUTHORIZED_OPERATOR',
         reason: metadata?.reason || `Manual operator command: ${valveId} -> ${action}`,
       }),
     });
@@ -101,11 +102,11 @@ export const api = {
     });
   },
 
-  async approveAction(actionId, operatorName = 'Field Operator', notes = '') {
+  async approveAction(actionId, operatorName = 'Field Operator', notes = '', operatorRole = 'AUTHORIZED_OPERATOR') {
     return requestJson(`/api/approvals/${actionId}/approve`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ operator_name: operatorName, notes }),
+      body: JSON.stringify({ operator_name: operatorName, operator_role: operatorRole, notes }),
     });
   },
 

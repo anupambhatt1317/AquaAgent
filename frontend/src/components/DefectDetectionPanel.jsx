@@ -258,6 +258,8 @@ export default function DefectDetectionPanel({
                         >
                           {currentDisplay.bounding_boxes.map((box, idx) => {
                             const colors = getBoxColor(box.defect_type);
+                            const labelText = `${box.defect_type.replace('_', ' ')} ${Math.round(box.confidence * 100)}%`;
+                            const labelY = box.y > 7 ? box.y - 5.5 : box.y + 1;
                             return (
                               <g key={idx}>
                                 <rect
@@ -270,6 +272,24 @@ export default function DefectDetectionPanel({
                                   strokeWidth="0.9"
                                   strokeDasharray="2 1"
                                 />
+                                <rect
+                                  x={box.x}
+                                  y={labelY}
+                                  width={Math.min(48, Math.max(24, labelText.length * 1.45))}
+                                  height="5"
+                                  rx="1"
+                                  fill={colors.stroke}
+                                />
+                                <text
+                                  x={box.x + 1.2}
+                                  y={labelY + 3.6}
+                                  fill="#ffffff"
+                                  fontSize="3"
+                                  fontWeight="700"
+                                  fontFamily="monospace"
+                                >
+                                  {labelText}
+                                </text>
                               </g>
                             );
                           })}

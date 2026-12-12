@@ -12,7 +12,7 @@ import {
   Gauge,
 } from 'lucide-react';
 
-export default function AlertsCenter({ alerts = [], onResolveAlert, isOfflineMode = false }) {
+export default function AlertsCenter({ alerts = [], onResolveAlert, isOfflineMode = false, t }) {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [severityFilter, setSeverityFilter] = useState('ALL');
 
@@ -45,6 +45,12 @@ export default function AlertsCenter({ alerts = [], onResolveAlert, isOfflineMod
     }
   };
 
+  const formatAlertDateTime = (alert) => {
+    if (alert.timestamp && alert.timestamp.length > 10) return alert.timestamp;
+    if (alert.created_at) return alert.created_at;
+    return alert.timestamp || '—';
+  };
+
   return (
     <div className="space-y-5">
       <div className="bg-white rounded-2xl border border-[#DCE8ED] shadow-sm p-5">
@@ -54,9 +60,11 @@ export default function AlertsCenter({ alerts = [], onResolveAlert, isOfflineMod
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-[#063B5C]">Alert & Notification Centre</h2>
+              <h2 className="text-lg font-bold text-[#063B5C]">
+                {t?.alerts?.title || 'Alert & Notification Centre'}
+              </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Leakage, abnormal pressure, unusual flow, sensor disconnection, and visual defect alerts
+                {t?.alerts?.subtitle || 'Leakage, abnormal pressure, unusual flow, sensor disconnection, and visual defect alerts'}
               </p>
             </div>
           </div>
@@ -155,7 +163,7 @@ export default function AlertsCenter({ alerts = [], onResolveAlert, isOfflineMod
 
                     <div className="flex items-center gap-1 text-xs font-mono text-slate-500">
                       <Clock className="w-3.5 h-3.5" />
-                      <span>{alert.timestamp}</span>
+                      <span>{formatAlertDateTime(alert)}</span>
                     </div>
                   </div>
 
@@ -175,7 +183,7 @@ export default function AlertsCenter({ alerts = [], onResolveAlert, isOfflineMod
                           className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition"
                         >
                           <Check className="w-3.5 h-3.5" />
-                          <span>{isOfflineMode ? 'Queue Resolve' : 'Resolve'}</span>
+                          <span>{isOfflineMode ? (t?.alerts?.queueBtn || 'Queue Resolve') : (t?.alerts?.resolveBtn || 'Resolve')}</span>
                         </button>
                       ) : (
                         <span className="text-emerald-700 font-bold flex items-center gap-1 text-xs">
